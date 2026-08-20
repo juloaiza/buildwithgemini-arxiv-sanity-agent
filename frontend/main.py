@@ -93,14 +93,31 @@ def _extract_parts(parts: list) -> list[dict]:
     out: list[dict] = []
     for p in parts:
         root = getattr(p, "root", p)
-        if isinstance(root, TextPart) and getattr(root, "text", None):
-            out.append({"kind": "text", "text": root.text})
-        elif getattr(root, "data", None) is not None:
-            meta = getattr(root, "metadata", None) or {}
-            mime = meta.get("mimeType") if isinstance(meta, dict) else None
-            if mime == _A2UI_MIME:
-                out.append({"kind": "a2ui", "data": root.data})
-        elif (FilePart is not None and isinstance(root, FilePart)) or getattr(root, "file", None) is not None:
+        text_val = getattr(root, "text", None)
+        if isinstance(text_val, str) and text_val:
+            out.append({"kind": "text", "text": text_val})
+            continue
+
+        data_val = getattr(root, "data", None)
+        if data_val is not None:
+            if isinstance(data_val, dict):
+                meta = data_val.get("metadata") or getattr(root, "metadata", None) or {}
+                mime = meta.get("mimeType") if isinstance(meta, dict) else None
+                inner_data = data_val.get("data") if "data" in data_val else data_val
+                if mime == _A2UI_MIME:
+                    out.append({"kind": "a2ui", "data": inner_data})
+                elif isinstance(inner_data, dict) and any(k in inner_data for k in ("surfaceUpdate", "beginRendering", "deleteSurface")):
+                    out.append({"kind": "a2ui", "data": inner_data})
+                else:
+                    out.append({"kind": "a2ui" if mime == _A2UI_MIME else "text", "text" if mime != _A2UI_MIME else "data": inner_data})
+            elif isinstance(data_val, str):
+                if "<a2ui-json>" in data_val or _A2UI_MIME in data_val or "surfaceUpdate" in data_val:
+                    out.append({"kind": "text", "text": data_val})
+                else:
+                    out.append({"kind": "text", "text": data_val})
+            continue
+
+        if (FilePart is not None and isinstance(root, FilePart)) or getattr(root, "file", None) is not None:
             uri = getattr(getattr(root, "file", None), "uri", None)
             if uri:
                 out.append({"kind": "text", "text": uri})

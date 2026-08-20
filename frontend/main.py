@@ -26,7 +26,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 RESOURCE = os.environ.get("AGENT_ENGINE_RESOURCE_NAME", "")
-AGENT_DIRECTORY = os.environ.get("AGENT_DIRECTORY", "app")
+AGENT_DIRECTORY = os.environ.get("AGENT_DIRECTORY", "arxiv_sanity_agent")
 
 _A2UI_MIME = "application/json+a2ui"
 
@@ -70,8 +70,21 @@ async def _get_card(client: httpx.AsyncClient) -> AgentCard:
         a2a_card_url = f"{a2a_base}/.well-known/agent-card.json"
         resp = await client.get(a2a_card_url)
         resp.raise_for_status()
-        card = AgentCard(**resp.json())
+        rj = resp.json()
+        rj["url"] = a2a_base
+        for key in ("additionalInterfaces", "supportedInterfaces"):
+            if key in rj and isinstance(rj[key], list):
+                for item in rj[key]:
+                    if isinstance(item, dict):
+                        item["url"] = a2a_base
+        card = AgentCard(**rj)
         card.url = a2a_base
+        if hasattr(card, "additional_interfaces") and card.additional_interfaces:
+            for interface in card.additional_interfaces:
+                interface.url = a2a_base
+        if hasattr(card, "supported_interfaces") and card.supported_interfaces:
+            for interface in card.supported_interfaces:
+                interface.url = a2a_base
         _card = card
     return _card
 

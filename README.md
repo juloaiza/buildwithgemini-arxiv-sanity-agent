@@ -1,7 +1,9 @@
-# arxiv-sanity-agent
+# ArXiv Sanity Agent
 
-Simple ReAct agent
-Agent generated with `agents-cli` version `1.4.0`
+An AI-powered, agentic research assistant built with the Google Agent Development Kit (ADK) and Gemini 2.5. 
+
+> 💡 **Inspiration:** This project is inspired by Andrej Karpathy's iconic [**arxiv-sanity-preserver**](https://github.com/karpathy/arxiv-sanity-preserver) — reimagined as an autonomous agentic application featuring Firestore document storage, TF-IDF semantic similarity, automated vector SVG graphical abstracts hosted on GCS, and A2UI rich visual cards.
+
 
 ## Project Structure
 

@@ -89,32 +89,80 @@ async def _get_card(client: httpx.AsyncClient) -> AgentCard:
     return _card
 
 
+def _normalize_a2ui(val) -> dict | list | None:
+    if isinstance(val, dict):
+        inner = val.get("data") if "data" in val else val
+        if isinstance(inner, dict):
+            if any(k in inner for k in ("surfaceUpdate", "beginRendering", "deleteSurface")):
+                return inner
+            if "components" in inner:
+                return {"surfaceUpdate": inner}
+        return None
+    if isinstance(val, str):
+        cleaned = val.strip()
+        if "<a2ui-json>" in cleaned:
+            cleaned = cleaned.split("<a2ui-json>", 1)[1]
+            if "</a2ui-json>" in cleaned:
+                cleaned = cleaned.split("</a2ui-json>", 1)[0]
+        cleaned = cleaned.strip()
+        if cleaned.startswith("```"):
+            lines = cleaned.splitlines()
+            if lines and lines[0].startswith("```"):
+                lines = lines[1:]
+            if lines and lines[-1].startswith("```"):
+                lines = lines[:-1]
+            cleaned = "\n".join(lines).strip()
+        try:
+            data = json.loads(cleaned)
+            if isinstance(data, dict):
+                if any(k in data for k in ("surfaceUpdate", "beginRendering", "deleteSurface")):
+                    return data
+                if "components" in data:
+                    return {"surfaceUpdate": data}
+            elif isinstance(data, list):
+                parsed_items = []
+                for item in data:
+                    n = _normalize_a2ui(item)
+                    if n:
+                        parsed_items.append(n)
+                if parsed_items:
+                    return parsed_items
+        except Exception:
+            pass
+    return None
+
+
 def _extract_parts(parts: list) -> list[dict]:
     out: list[dict] = []
     for p in parts:
         root = getattr(p, "root", p)
         text_val = getattr(root, "text", None)
         if isinstance(text_val, str) and text_val:
-            out.append({"kind": "text", "text": text_val})
+            a2ui_obj = _normalize_a2ui(text_val)
+            if a2ui_obj:
+                if isinstance(a2ui_obj, list):
+                    for item in a2ui_obj:
+                        out.append({"kind": "a2ui", "data": item})
+                else:
+                    out.append({"kind": "a2ui", "data": a2ui_obj})
+            else:
+                out.append({"kind": "text", "text": text_val})
             continue
 
         data_val = getattr(root, "data", None)
         if data_val is not None:
-            if isinstance(data_val, dict):
-                meta = data_val.get("metadata") or getattr(root, "metadata", None) or {}
-                mime = meta.get("mimeType") if isinstance(meta, dict) else None
-                inner_data = data_val.get("data") if "data" in data_val else data_val
-                if mime == _A2UI_MIME:
-                    out.append({"kind": "a2ui", "data": inner_data})
-                elif isinstance(inner_data, dict) and any(k in inner_data for k in ("surfaceUpdate", "beginRendering", "deleteSurface")):
-                    out.append({"kind": "a2ui", "data": inner_data})
+            a2ui_obj = _normalize_a2ui(data_val)
+            if a2ui_obj:
+                if isinstance(a2ui_obj, list):
+                    for item in a2ui_obj:
+                        out.append({"kind": "a2ui", "data": item})
                 else:
-                    out.append({"kind": "a2ui" if mime == _A2UI_MIME else "text", "text" if mime != _A2UI_MIME else "data": inner_data})
-            elif isinstance(data_val, str):
-                if "<a2ui-json>" in data_val or _A2UI_MIME in data_val or "surfaceUpdate" in data_val:
+                    out.append({"kind": "a2ui", "data": a2ui_obj})
+            else:
+                if isinstance(data_val, str):
                     out.append({"kind": "text", "text": data_val})
-                else:
-                    out.append({"kind": "text", "text": data_val})
+                elif isinstance(data_val, dict):
+                    out.append({"kind": "text", "text": json.dumps(data_val)})
             continue
 
         if (FilePart is not None and isinstance(root, FilePart)) or getattr(root, "file", None) is not None:

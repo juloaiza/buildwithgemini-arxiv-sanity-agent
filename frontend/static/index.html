@@ -323,8 +323,48 @@ function flattenText(messages) {
 
 function renderReply(b, parts) {
   b.textContent = "";
-  const texts = parts.filter(p => p && (p.kind === "text" || (!p.kind && p.text))).map(p => p.text || "");
-  const a2ui = parts.filter(p => p && p.kind === "a2ui" && p.data).map(p => p.data);
+  const texts = [];
+  const a2ui = [];
+
+  for (const p of parts) {
+    if (!p) continue;
+    if (p.kind === "a2ui" && p.data) {
+      a2ui.push(p.data);
+    } else if (p.kind === "text" || p.text) {
+      const rawText = p.text || "";
+      if (rawText.includes("<a2ui-json>") || rawText.includes('"components":')) {
+        let cleaned = rawText;
+        if (cleaned.includes("<a2ui-json>")) {
+          cleaned = cleaned.split("<a2ui-json>")[1].split("</a2ui-json>")[0];
+        }
+        cleaned = cleaned.trim();
+        if (cleaned.startsWith("```")) {
+          const lines = cleaned.split("\n");
+          if (lines[0].startsWith("```")) lines.shift();
+          if (lines[lines.length - 1].startsWith("```")) lines.pop();
+          cleaned = lines.join("\n").trim();
+        }
+        try {
+          const parsed = JSON.parse(cleaned);
+          if (parsed && typeof parsed === "object") {
+            if (parsed.components && !parsed.surfaceUpdate) {
+              a2ui.push({ surfaceUpdate: parsed });
+            } else if (parsed.surfaceUpdate || parsed.beginRendering) {
+              a2ui.push(parsed);
+            } else {
+              texts.push(rawText);
+            }
+          } else {
+            texts.push(rawText);
+          }
+        } catch {
+          texts.push(rawText);
+        }
+      } else {
+        texts.push(rawText);
+      }
+    }
+  }
 
   const textStr = texts.join("\n").trim();
   if (textStr) b.appendChild(el("div", null, textStr));

@@ -94,8 +94,16 @@ def _sanitize_image_components(messages: list[dict]) -> None:
             if not isinstance(comp, dict) or "Image" not in comp:
                 continue
             img = comp.get("Image")
-            url = img.get("url") if isinstance(img, dict) else None
-            literal = url.get("literalString") if isinstance(url, dict) else None
+            if not isinstance(img, dict):
+                continue
+            url = img.get("url") or img.get("src")
+            if isinstance(url, dict):
+                literal = url.get("literalString")
+            elif isinstance(url, str):
+                literal = url
+            else:
+                literal = None
+
             if isinstance(literal, str) and _HTTP_URL_RE.match(literal):
                 continue
             c["component"] = {

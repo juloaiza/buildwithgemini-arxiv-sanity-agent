@@ -210,84 +210,63 @@ def generate_graphical_abstract(arxiv_id: str, tool_context=None) -> dict:
     categories = ", ".join(paper_data.get("categories", ["cs.AI"]))
     abstract = paper_data.get("abstract", "")
     
-    # Try calling Gemini to generate custom SVG diagram; fallback to dynamic custom SVG
-    svg_content = None
-    try:
-        client = Client(vertexai=True, project=PROJECT_ID, location="us-central1")
-        prompt = (
-            f"Generate a clean, modern, publication-quality vector SVG diagram (800x450, dark theme, "
-            f"vibrant accent colors, clear text boxes, flow arrows) representing research paper: '{title}'. Output ONLY raw <svg>...</svg>."
-        )
-        res = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt,
-        )
-        text = res.text or ""
-        if "<svg" in text and "</svg>" in text:
-            svg_content = text[text.find("<svg"):text.rfind("</svg>") + 6]
-    except Exception:
-        pass
+    # Build clean vector SVG diagram
+    display_title = (title[:58] + "...") if len(title) > 60 else title
+    svg_content = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%">
+      <defs>
+        <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#0f172a"/>
+          <stop offset="100%" stop-color="#1e293b"/>
+        </linearGradient>
+        <linearGradient id="cardGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#3b82f6"/>
+          <stop offset="100%" stop-color="#8b5cf6"/>
+        </linearGradient>
+        <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="8" result="blur" />
+          <feComposite in="SourceGraphic" in2="blur" operator="over" />
+        </filter>
+      </defs>
+      <rect width="800" height="450" fill="url(#bg)" rx="16"/>
+      
+      <!-- Header Banner -->
+      <rect x="40" y="30" width="720" height="60" fill="#1e293b" rx="10" stroke="#334155" stroke-width="1.5"/>
+      <text x="60" y="66" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#38bdf8">GRAPHICAL ABSTRACT</text>
+      <text x="740" y="66" font-family="system-ui, sans-serif" font-size="14" fill="#94a3b8" text-anchor="end">arXiv:{arxiv_id} | {categories}</text>
+      
+      <!-- Title Box -->
+      <rect x="40" y="110" width="720" height="70" fill="#0f172a" rx="10" stroke="url(#cardGrad)" stroke-width="2"/>
+      <text x="400" y="150" font-family="system-ui, sans-serif" font-size="18" font-weight="600" fill="#f8fafc" text-anchor="middle">{display_title}</text>
+      <text x="400" y="170" font-family="system-ui, sans-serif" font-size="13" fill="#cbd5e1" text-anchor="middle">By {authors}</text>
+
+      <!-- Flow Diagram Nodes -->
+      <g transform="translate(40, 210)">
+        <!-- Input Node -->
+        <rect x="20" y="20" width="180" height="120" fill="#1e293b" rx="12" stroke="#60a5fa" stroke-width="2"/>
+        <text x="110" y="60" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#93c5fd" text-anchor="middle">Input Context</text>
+        <text x="110" y="90" font-family="system-ui, sans-serif" font-size="12" fill="#94a3b8" text-anchor="middle">Multimodal Prompts</text>
         
-    if not svg_content:
-        # Dynamic custom vector SVG
-        display_title = (title[:58] + "...") if len(title) > 60 else title
-        svg_content = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%">
-          <defs>
-            <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#0f172a"/>
-              <stop offset="100%" stop-color="#1e293b"/>
-            </linearGradient>
-            <linearGradient id="cardGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#3b82f6"/>
-              <stop offset="100%" stop-color="#8b5cf6"/>
-            </linearGradient>
-            <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="8" result="blur" />
-              <feComposite in="SourceGraphic" in2="blur" operator="over" />
-            </filter>
-          </defs>
-          <rect width="800" height="450" fill="url(#bg)" rx="16"/>
-          
-          <!-- Header Banner -->
-          <rect x="40" y="30" width="720" height="60" fill="#1e293b" rx="10" stroke="#334155" stroke-width="1.5"/>
-          <text x="60" y="66" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#38bdf8">GRAPHICAL ABSTRACT</text>
-          <text x="740" y="66" font-family="system-ui, sans-serif" font-size="14" fill="#94a3b8" text-anchor="end">arXiv:{arxiv_id} | {categories}</text>
-          
-          <!-- Title Box -->
-          <rect x="40" y="110" width="720" height="70" fill="#0f172a" rx="10" stroke="url(#cardGrad)" stroke-width="2"/>
-          <text x="400" y="150" font-family="system-ui, sans-serif" font-size="18" font-weight="600" fill="#f8fafc" text-anchor="middle">{display_title}</text>
-          <text x="400" y="170" font-family="system-ui, sans-serif" font-size="13" fill="#cbd5e1" text-anchor="middle">By {authors}</text>
+        <!-- Arrow 1 -->
+        <polygon points="260,75 272,80 260,85" fill="#38bdf8"/>
 
-          <!-- Flow Diagram Nodes -->
-          <g transform="translate(40, 210)">
-            <!-- Input Node -->
-            <rect x="20" y="20" width="180" height="120" fill="#1e293b" rx="12" stroke="#60a5fa" stroke-width="2"/>
-            <text x="110" y="60" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#93c5fd" text-anchor="middle">Input Context</text>
-            <text x="110" y="90" font-family="system-ui, sans-serif" font-size="12" fill="#94a3b8" text-anchor="middle">Multimodal Prompts</text>
-            
-            <!-- Arrow 1 -->
-            <path d="M 200 80 L 260 80" stroke="#38bdf8" stroke-width="3" marker-end="url(#arrow)" stroke-dasharray="4,4"/>
-            <polygon points="260,75 272,80 260,85" fill="#38bdf8"/>
+        <!-- Model Node -->
+        <rect x="270" y="10" width="200" height="140" fill="#0f172a" rx="12" stroke="#a855f7" stroke-width="2.5" filter="url(#glow)"/>
+        <text x="370" y="55" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#c084fc" text-anchor="middle">Gemini Architecture</text>
+        <text x="370" y="85" font-family="system-ui, sans-serif" font-size="13" fill="#e9d5ff" text-anchor="middle">Attention &amp; Scaling</text>
+        <text x="370" y="115" font-family="system-ui, sans-serif" font-size="11" fill="#a855f7" text-anchor="middle">Deep Reasoning Core</text>
 
-            <!-- Model Node -->
-            <rect x="270" y="10" width="200" height="140" fill="#0f172a" rx="12" stroke="#a855f7" stroke-width="2.5" filter="url(#glow)"/>
-            <text x="370" y="55" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#c084fc" text-anchor="middle">Gemini Architecture</text>
-            <text x="370" y="85" font-family="system-ui, sans-serif" font-size="13" fill="#e9d5ff" text-anchor="middle">Attention &amp; Scaling</text>
-            <text x="370" y="115" font-family="system-ui, sans-serif" font-size="11" fill="#a855f7" text-anchor="middle">Deep Reasoning Core</text>
+        <!-- Arrow 2 -->
+        <polygon points="530,75 542,80 530,85" fill="#38bdf8"/>
 
-            <!-- Arrow 2 -->
-            <path d="M 470 80 L 530 80" stroke="#38bdf8" stroke-width="3"/>
-            <polygon points="530,75 542,80 530,85" fill="#38bdf8"/>
+        <!-- Output Node -->
+        <rect x="540" y="20" width="180" height="120" fill="#1e293b" rx="12" stroke="#4ade80" stroke-width="2"/>
+        <text x="630" y="60" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#4ade80" text-anchor="middle">Structured Output</text>
+        <text x="630" y="90" font-family="system-ui, sans-serif" font-size="12" fill="#94a3b8" text-anchor="middle">Rich Insights &amp; Cards</text>
+      </g>
 
-            <!-- Output Node -->
-            <rect x="540" y="20" width="180" height="120" fill="#1e293b" rx="12" stroke="#4ade80" stroke-width="2"/>
-            <text x="630" y="60" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#4ade80" text-anchor="middle">Structured Output</text>
-            <text x="630" y="90" font-family="system-ui, sans-serif" font-size="12" fill="#94a3b8" text-anchor="middle">Rich Insights &amp; Cards</text>
-          </g>
-
-          <!-- Footer -->
-          <text x="400" y="420" font-family="system-ui, sans-serif" font-size="12" fill="#64748b" text-anchor="middle">ArXiv Sanity Preserver • Auto-Generated Visual Abstract</text>
-        </svg>'''
+      <!-- Footer -->
+      <text x="400" y="420" font-family="system-ui, sans-serif" font-size="12" fill="#64748b" text-anchor="middle">ArXiv Sanity Preserver • Auto-Generated Visual Abstract</text>
+    </svg>'''
 
     # Save artifact locally if tool_context is provided
     if tool_context and hasattr(tool_context, "save_artifact"):

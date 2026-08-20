@@ -52,5 +52,10 @@ root_agent = Agent(
     after_model_callback=a2ui_callback,
 )
 
-app = root_agent
+from google.adk.apps import App
+
+app = App(
+    name="arxiv_sanity_agent",
+    root_agent=root_agent,
+)
 

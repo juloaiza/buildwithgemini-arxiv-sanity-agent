@@ -9,7 +9,6 @@ import httpx
 from a2a.client import ClientConfig, ClientFactory
 from a2a.types import (
     AgentCard,
-    FilePart,
     Message,
     Part,
     Role,
@@ -17,6 +16,11 @@ from a2a.types import (
     TextPart,
     TransportProtocol,
 )
+try:
+    from a2a.types import FilePart
+except ImportError:
+    FilePart = None
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -83,7 +87,7 @@ def _extract_parts(parts: list) -> list[dict]:
             mime = meta.get("mimeType") if isinstance(meta, dict) else None
             if mime == _A2UI_MIME:
                 out.append({"kind": "a2ui", "data": root.data})
-        elif isinstance(root, FilePart):
+        elif (FilePart is not None and isinstance(root, FilePart)) or getattr(root, "file", None) is not None:
             uri = getattr(getattr(root, "file", None), "uri", None)
             if uri:
                 out.append({"kind": "text", "text": uri})

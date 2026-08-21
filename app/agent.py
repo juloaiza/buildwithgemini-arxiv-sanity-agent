@@ -12,6 +12,7 @@ from app.tools import (
     get_user_library,
     summarize_paper,
     generate_graphical_abstract,
+    browse_arxiv_taxonomy,
 )
 
 schema_manager = A2uiSchemaManager(
@@ -20,8 +21,8 @@ schema_manager = A2uiSchemaManager(
 )
 
 instruction = schema_manager.generate_system_prompt(
-    role_description="You are ArXiv Sanity Preserver, an intelligent AI research assistant helping researchers discover, search, bookmark, rank, and summarize academic preprints.",
-    workflow_description="Analyze user requests and call tools to search or manage papers. When returning paper search results, libraries, or paper details, emit clean structured A2UI cards/surfaces.",
+    role_description="You are ArXiv Sanity Preserver, an intelligent AI research assistant helping researchers discover, search, bookmark, rank, and summarize academic preprints using the official arXiv category taxonomy.",
+    workflow_description="Analyze user requests and call tools to search or manage papers or browse arXiv category taxonomy. You can search papers by natural language category names (e.g. 'natural language processing', 'machine learning', 'vision') or category codes ('cs.CL', 'cs.LG', 'cs.CV'). When returning paper search results, libraries, or paper details, emit clean structured A2UI cards/surfaces.",
     ui_description=(
         "Keep every surface tiny and flat: ONE Card > ONE Column > a few Text rows. "
         "Never nest a Card inside a Card. "
@@ -48,6 +49,7 @@ root_agent = Agent(
         get_user_library,
         summarize_paper,
         generate_graphical_abstract,
+        browse_arxiv_taxonomy,
     ],
     after_model_callback=a2ui_callback,
 )

@@ -75,8 +75,11 @@ def fetch_and_seed_papers(limit_per_cat: int = 5):
         doc_ref.set(paper, merge=True)
         print(f"  ✓ Seeded paper: [{paper['arxiv_id']}] {paper['title']}")
 
-    # 2. Query arXiv API for additional recent papers
-    categories = ["cat:cs.CL", "cat:cs.AI", "cat:cs.CV", "cat:cs.LG"]
+    # 2. Query arXiv API for additional recent papers across expanded taxonomy
+    categories = [
+        "cat:cs.CL", "cat:cs.AI", "cat:cs.CV", "cat:cs.LG", "cat:cs.RO",
+        "cat:cs.HC", "cat:cs.CR", "cat:cs.NE", "cat:eess.IV", "cat:eess.AS", "cat:stat.ML"
+    ]
     query_str = " OR ".join(categories)
     print(f"Querying arXiv API: '{query_str}' ...")
     

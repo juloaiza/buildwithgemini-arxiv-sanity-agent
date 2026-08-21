@@ -6,9 +6,20 @@ from google.genai import types, Client
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 from app.firestore_client import get_db
+from app.taxonomy import resolve_category, get_taxonomy_categories
 
 PROJECT_ID = "qwiklabs-gcp-03-f29244129949"
 BUCKET_NAME = "arxiv-sanity-media-qwiklabs-gcp-03-f29244129949"
+
+
+def browse_arxiv_taxonomy(group: str = "", query: str = "") -> list[dict]:
+    """Browse or search official arXiv category taxonomy (e.g., Computer Science, Statistics).
+    
+    Args:
+        group: Group filter (e.g. 'Computer Science', 'Statistics', 'Economics', 'Electrical Engineering').
+        query: Keyword or category query (e.g. 'natural language processing', 'vision', 'robotics', 'cs.AI').
+    """
+    return get_taxonomy_categories(group=group, query=query)
 
 
 def search_papers(query: str = "", category: str = "", limit: int = 5) -> list[dict]:
@@ -16,7 +27,7 @@ def search_papers(query: str = "", category: str = "", limit: int = 5) -> list[d
     
     Args:
         query: Keyword to search in paper title or abstract.
-        category: arXiv category code (e.g., 'cs.CL', 'cs.AI', 'cs.CV', 'cs.LG').
+        category: arXiv category code or natural language name (e.g. 'cs.CL', 'cs.AI', 'machine learning', 'robotics', 'NLP').
         limit: Maximum number of papers to return.
     """
     db = get_db()
@@ -26,7 +37,8 @@ def search_papers(query: str = "", category: str = "", limit: int = 5) -> list[d
     results = []
     
     q_lower = query.lower().strip()
-    c_lower = category.lower().strip()
+    resolved_cat = resolve_category(category)
+    cat_filter = (resolved_cat or category).lower().strip()
     
     for doc in docs:
         p = doc.to_dict()
@@ -36,7 +48,7 @@ def search_papers(query: str = "", category: str = "", limit: int = 5) -> list[d
         cats = [c.lower() for c in p.get("categories", [])]
         
         matches_query = not q_lower or (q_lower in title.lower() or q_lower in abstract.lower())
-        matches_cat = not c_lower or any(c_lower in c for c in cats)
+        matches_cat = not cat_filter or any(cat_filter in c for c in cats)
         
         if matches_query and matches_cat:
             results.append({

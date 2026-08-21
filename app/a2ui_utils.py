@@ -7,7 +7,7 @@ from google.genai import types
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.models.llm_response import LlmResponse
 
-_A2UI_KEYS = ("beginRendering", "surfaceUpdate", "dataModelUpdate", "deleteSurface")
+_A2UI_KEYS = ("beginRendering", "surfaceUpdate", "dataModelUpdate", "deleteSurface", "components")
 _TAG_RE = re.compile(r"</?(?:a2a_datapart_json|a2ui-json)>")
 _FALLBACK_TEXT = (
     "I couldn't render that view. Could you ask again, maybe for a simpler summary?"
@@ -75,9 +75,15 @@ def _extract_a2ui_messages(text: str) -> list[dict]:
             continue
         inner = value.get("data")
         if isinstance(inner, dict) and any(k in inner for k in _A2UI_KEYS):
-            messages.append(inner)
+            if "components" in inner and "surfaceUpdate" not in inner:
+                messages.append({"surfaceUpdate": inner})
+            else:
+                messages.append(inner)
         elif any(k in value for k in _A2UI_KEYS):
-            messages.append(value)
+            if "components" in value and "surfaceUpdate" not in value:
+                messages.append({"surfaceUpdate": value})
+            else:
+                messages.append(value)
     return messages
 
 

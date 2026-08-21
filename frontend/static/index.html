@@ -214,12 +214,29 @@ function boundStr(v) {
   return "";
 }
 
+function normalizeType(t) {
+  if (!t) return "";
+  const s = String(t).trim();
+  if (!s) return "";
+  return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+}
+
 function childIds(props) {
   const ids = [];
-  if (props && typeof props.child === "string") ids.push(props.child);
-  const ch = props && props.children;
-  if (ch && Array.isArray(ch.explicitList)) {
-    for (const c of ch.explicitList) if (typeof c === "string") ids.push(c);
+  if (!props || typeof props !== "object") return ids;
+  const extractId = v => {
+    if (!v) return;
+    if (typeof v === "string") ids.push(v);
+    else if (typeof v.literalString === "string") ids.push(v.literalString);
+  };
+
+  extractId(props.child);
+  const ch = props.children;
+  if (Array.isArray(ch)) {
+    ch.forEach(extractId);
+  } else if (ch && typeof ch === "object") {
+    const list = ch.explicitList || ch.explicit_list || ch.items;
+    if (Array.isArray(list)) list.forEach(extractId);
   }
   return ids;
 }
@@ -233,8 +250,10 @@ function buildNode(id, comps, seen) {
   seen.add(id);
   const spec = comps[id];
   if (!spec || typeof spec !== "object") return null;
-  const type = Object.keys(spec)[0];
-  const props = spec[type] || {};
+  const rawType = Object.keys(spec)[0];
+  if (!rawType) return null;
+  const type = normalizeType(rawType);
+  const props = spec[rawType] || spec[type] || {};
   const kids = () => childIds(props).map(cid => buildNode(cid, comps, seen)).filter(Boolean);
 
   switch (type) {
@@ -288,7 +307,7 @@ function renderSurface(messages, container) {
   const roots = [];
   for (const m of messages) {
     if (m.beginRendering && typeof m.beginRendering.root === "string") roots.push(m.beginRendering.root);
-    const su = m.surfaceUpdate;
+    const su = m.surfaceUpdate || (m.components ? m : null);
     if (su && Array.isArray(su.components)) {
       for (const c of su.components) if (c && c.id && c.component) comps[c.id] = c.component;
     }
@@ -298,7 +317,9 @@ function renderSurface(messages, container) {
     const referenced = new Set();
     for (const id in comps) {
       const spec = comps[id];
-      childIds(spec[Object.keys(spec)[0]] || {}).forEach(c => referenced.add(c));
+      const rawType = Object.keys(spec)[0];
+      const props = spec[rawType] || {};
+      childIds(props).forEach(c => referenced.add(c));
     }
     rootIds = Object.keys(comps).filter(id => !referenced.has(id));
   }
@@ -313,9 +334,20 @@ function renderSurface(messages, container) {
 function flattenText(messages) {
   const out = [];
   for (const m of messages) {
-    const su = m.surfaceUpdate;
-    if (su && Array.isArray(su.components)) {
-      for (const c of su.components) if (c && c.component && c.component.Text) out.push(boundStr(c.component.Text.text));
+    const su = m.surfaceUpdate || (m.components ? m : null);
+    const comps = (su && Array.isArray(su.components)) ? su.components : [];
+    for (const c of comps) {
+      if (!c || !c.component) continue;
+      const comp = c.component;
+      for (const k in comp) {
+        if (k.toLowerCase() === "text") {
+          const tSpec = comp[k];
+          if (tSpec && tSpec.text) {
+            const str = boundStr(tSpec.text);
+            if (str) out.push(str);
+          }
+        }
+      }
     }
   }
   return out.join("\n").trim();
@@ -347,7 +379,15 @@ function renderReply(b, parts) {
         try {
           const parsed = JSON.parse(cleaned);
           if (parsed && typeof parsed === "object") {
-            if (parsed.components && !parsed.surfaceUpdate) {
+            if (Array.isArray(parsed)) {
+              parsed.forEach(item => {
+                if (item.components && !item.surfaceUpdate) {
+                  a2ui.push({ surfaceUpdate: item });
+                } else {
+                  a2ui.push(item);
+                }
+              });
+            } else if (parsed.components && !parsed.surfaceUpdate) {
               a2ui.push({ surfaceUpdate: parsed });
             } else if (parsed.surfaceUpdate || parsed.beginRendering) {
               a2ui.push(parsed);
